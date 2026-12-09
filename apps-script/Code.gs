@@ -20,26 +20,85 @@ const LINK_HEAD = ['Venue ID', 'Venue', 'Email (public listing)', 'Invite link',
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Venue verify')
     .addItem('1. Set up (run once)', 'setup')
+    .addItem('Refresh Leads from the live site', 'refreshLeads')
+    .addItem('Publish colours from the Colours tab', 'publishColours')
+    .addSeparator()
     .addItem('Make invite links', 'makeLinks')
     .addItem('Make Gmail drafts for invites (does not send)', 'makeDrafts')
-    .addItem('Show admin key', 'showAdminKey')
     .addToUi();
 }
 
 function setup() {
   const ui = SpreadsheetApp.getUi(), P = PropertiesService.getScriptProperties();
   if (!P.getProperty('SECRET')) P.setProperty('SECRET', Utilities.getUuid() + Utilities.getUuid());
-  if (!P.getProperty('ADMIN_KEY')) P.setProperty('ADMIN_KEY', Utilities.getUuid().replace(/-/g, '').slice(0, 20));
   P.setProperty('ADMIN_EMAIL', Session.getEffectiveUser().getEmail());
   const r = ui.prompt('GitHub token', 'Paste the fine-grained GitHub token (Contents: read and write, this repo only). Leave blank to keep the current one.', ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() === ui.Button.OK && r.getResponseText().trim()) P.setProperty('GITHUB_TOKEN', r.getResponseText().trim());
-  sheet_('Submissions', SUB_HEAD); sheet_('Links', LINK_HEAD);
+  sheet_('Submissions', SUB_HEAD); sheet_('Links', LINK_HEAD); leadsSheet_(); coloursSheet_();
   getFile_('data/venues.json'); // fails loudly if the token is wrong
-  ui.alert('Set up done.\n\nApproval emails go to ' + P.getProperty('ADMIN_EMAIL') + '.\nNext: Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone), then send Claude the web app URL.');
+  ui.alert('Set up done. A Colours tab was added; use the menu to refresh Leads or publish colours.\n\nApproval emails go to ' + P.getProperty('ADMIN_EMAIL') + '.\nNext: Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone), then send Claude the web app URL.');
 }
 
-function showAdminKey() {
-  SpreadsheetApp.getUi().alert('Admin key (for "Save for everyone" in the Back end colour editor):\n\n' + PropertiesService.getScriptProperties().getProperty('ADMIN_KEY'));
+// ---------- back end: leads & colours ----------
+const LEAD_HEAD = ['Venue ID', 'Venue', 'Space', 'Status', 'Verified on', 'Rate', 'Fits', 'Accessibility', 'Good for', 'Drop-in', 'Confidence', 'Missing', 'Needs review', 'Source', 'Booking', 'Public email', 'Notes'];
+const DEFAULT_COLOURS = { 'Saved': '#FB7185', 'Art studios': '#C084FC', 'Drop-in': '#22D3EE', 'Community halls': '#FB923C', 'Music': '#60A5FA', 'Dance': '#F472B6', 'Theatre': '#F87171', 'Visual art': '#FACC15', 'Film': '#A3E635', 'Workshops': '#34D399', 'Pottery': '#F59E8B', 'Literary': '#A5B4FC', 'Step-free': '#2DD4BF' };
+
+function leadsSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName('Leads');
+  if (!sh) { // the first tab was imported from a CSV with the same columns
+    const first = ss.getSheets()[0];
+    if (first.getRange(1, 1).getValue() === 'Venue ID') { first.setName('Leads'); sh = first; }
+    else sh = sheet_('Leads', LEAD_HEAD);
+  }
+  return sh;
+}
+
+function refreshLeads() {
+  const data = getFile_('data/venues.json').json, sh = leadsSheet_();
+  const rows = [];
+  data.venues.forEach(v => v.spaces.forEach(s => {
+    const review = s.confidence === 'low' || (s.missing || []).some(m => m === 'rate' || m === 'capacity');
+    rows.push([v.id, v.name, s.space || '', s.status === 'verified' ? 'Venue-verified' : 'AI-gathered', s.verified_on || '', s.rate || '', s.capacity || '', s.accessibility || '',
+      (s.art_forms || []).join(', '), s.drop_in ? 'Yes' : '', s.confidence || '', (s.missing || []).join(', '), review ? 'Yes' : '', s.primary_source || '', s.booking_url || '', v.contact_email || '', String(s.notes || '').slice(0, 500)]);
+  }));
+  sh.clear();
+  sh.getRange(1, 1, 1, LEAD_HEAD.length).setValues([LEAD_HEAD]).setFontWeight('bold');
+  if (rows.length) sh.getRange(2, 1, rows.length, LEAD_HEAD.length).setValues(rows);
+  sh.setFrozenRows(1);
+  if (!sh.getFilter()) sh.getRange(1, 1, rows.length + 1, LEAD_HEAD.length).createFilter();
+  SpreadsheetApp.getUi().alert(rows.length + ' spaces loaded. ' + rows.filter(r => r[3] === 'Venue-verified').length + ' venue-verified, ' + rows.filter(r => r[12] === 'Yes').length + ' need a person to check.');
+}
+
+function coloursSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName('Colours');
+  if (!sh) {
+    sh = sheet_('Colours', ['Keyword', 'Colour (hex, e.g. #F472B6)']);
+    let cur = {};
+    try { cur = getFile_('data/colours.json').json || {}; } catch (e) {}
+    const rows = Object.keys(DEFAULT_COLOURS).map(k => [k, cur[k] || DEFAULT_COLOURS[k]]);
+    sh.getRange(2, 1, rows.length, 2).setValues(rows);
+    rows.forEach((r, i) => sh.getRange(i + 2, 2).setBackground(r[1]));
+    sh.setColumnWidth(1, 160); sh.setColumnWidth(2, 220);
+  }
+  return sh;
+}
+
+function publishColours() {
+  const ui = SpreadsheetApp.getUi(), sh = coloursSheet_();
+  const vals = sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), 2).getValues();
+  const out = {}, bad = [];
+  vals.forEach(([k, c], i) => {
+    if (!k) return;
+    c = String(c).trim();
+    if (/^#[0-9a-f]{6}$/i.test(c)) { out[k] = c.toUpperCase(); sh.getRange(i + 2, 2).setBackground(c); }
+    else bad.push(k + ' ("' + c + '")');
+  });
+  if (bad.length) { ui.alert('Not published. These need a 6-digit colour like #F472B6:\n' + bad.join('\n')); return; }
+  const f = getFile_('data/colours.json');
+  putFile_('data/colours.json', JSON.stringify(out, null, 1), f.sha, 'Update keyword colours from the Back end sheet');
+  ui.alert('Colours published. The live site updates in about a minute.');
 }
 
 // ---------- invites ----------
@@ -90,13 +149,6 @@ function doPost(e) {
   let P;
   try { P = JSON.parse(e.postData.contents); } catch (x) { return out_('bad request'); }
   const props = PropertiesService.getScriptProperties();
-  if (P.type === 'colours') {
-    if (!P.key || P.key !== props.getProperty('ADMIN_KEY')) return out_('forbidden');
-    const c = {}; Object.keys(P.colours || {}).slice(0, 40).forEach(k => { if (/^#[0-9a-f]{6}$/i.test(P.colours[k])) c[String(k).slice(0, 40)] = P.colours[k]; });
-    const f = getFile_('data/colours.json');
-    putFile_('data/colours.json', JSON.stringify(c, null, 1), f.sha, 'Update keyword colours from Back end');
-    return out_('ok');
-  }
   if (P.type !== 'verify' || !P.id || P.token !== tokenFor_(P.id)) return out_('invalid link');
   P = clean_(P);
   const live = getFile_('data/venues.json').json;

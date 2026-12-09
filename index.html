@@ -120,9 +120,6 @@ tr.more td{background:var(--soft);font-size:13px}
 .vform .cur{font-size:12px;color:var(--mute);font-weight:400}
 .vform button[type=submit]{height:48px;border-radius:12px;border:0;background:var(--accent);color:var(--onaccent);font-size:16px;font-weight:700}
 .vdone{padding:24px;border-radius:14px;background:#D1FAE5;color:#065F46}
-.cedit{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0 6px}
-.cedit label{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-size:13px;font-weight:600}
-.cedit input{width:34px;height:28px;border:0;padding:0;background:none}
 .panel{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:14px 0}
 .panel h2{font-size:16px;margin:0 0 2px}
 .fav{flex:none;width:40px;height:40px;border-radius:20px;border:1px solid var(--line);background:var(--bg);font-size:20px;line-height:1;color:#E11D48}
@@ -162,22 +159,10 @@ tr.more td{background:var(--soft);font-size:13px}
     <div class="tools"><button class="btn" type="button" id="sharefav">Share my saved list</button><button class="btn" type="button" id="install" hidden>📲 Add to Home Screen</button></div>
     <div id="cards"></div>
   </div></div></section>
-  <section class="view" id="v-backend" hidden aria-label="Back end"><div class="page"><div class="wrap">
-    <h1>Back end: venue leads</h1>
-    <p class="lede">What the map is built from. Every fact links to its source page so a person can check it. Editors only: hidden from the public site.</p>
-    <div class="stats" id="stats"></div>
-    <div class="panel"><h2>Keyword colours</h2><p class="lede" style="margin:0">Pick a colour for each filter bubble. It changes right away on this device. "Save for everyone" publishes it to the live site.</p>
-      <div class="cedit" id="cedit"></div>
-      <div class="btns"><button class="btn pri" type="button" id="csave">Save for everyone</button><button class="btn" type="button" id="creset">Reset to defaults</button></div>
-      <p class="sub" id="cmsg" role="status"></p></div>
-    <div class="chips" id="btabs" role="group" aria-label="Lead status"></div>
-    <table class="stack" style="margin-top:10px"><thead><tr><th>Status</th><th>Space</th><th>Rate</th><th>Fits</th><th>Confidence</th><th>Source</th><th></th></tr></thead><tbody id="rows"></tbody></table>
-  </div></div></section>
   <section class="view" id="v-verify" hidden aria-label="Verify your listing"><div class="page"><div class="wrap" id="vwrap"></div></div></section>
   <nav aria-label="Views">
     <a href="#map" data-v="map"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>Map</a>
     <a href="#list" data-v="list"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>List</a>
-    <a href="#backend" data-v="backend" hidden><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Back end</a>
   </nav>
 </div>
 <script>
@@ -188,17 +173,10 @@ const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){retu
 const safeUrl=u=>/^(https?:|mailto:)/.test(u||'')?u:'#';
 // Google Apps Script web app URL (set after deploying apps-script/Code.gs). Empty = demo mode.
 const VERIFY_URL='';
-// Editors open the site once with #editor=<code> to see the Back end on that device; #editor=off hides it again.
-// Only a SHA-256 of the code is stored here. This hides the Back end from the public; it is not a lock,
-// since the listing data it shows is public anyway. Private data (venue contacts, submissions) lives in the Google Sheet.
-const EDITOR_HASH='c028f7858b434413d2a6ac988fd6ef780f0846e9be65f9a149cda99d16b968d3';
-let EDITOR=false;try{EDITOR=localStorage.getItem('editor')===EDITOR_HASH}catch(e){}
-async function sha256(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 const CC0={'Saved':'#FB7185','Art studios':'#C084FC','Drop-in':'#22D3EE','Community halls':'#FB923C','Music':'#60A5FA','Dance':'#F472B6','Theatre':'#F87171','Visual art':'#FACC15','Film':'#A3E635','Workshops':'#34D399','Pottery':'#F59E8B','Literary':'#A5B4FC','Step-free':'#2DD4BF'};
 const CC={...CC0};
 const lum=h=>{const n=parseInt(h.slice(1),16),f=c=>{c/=255;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4};return .2126*f(n>>16)+.7152*f(n>>8&255)+.0722*f(n&255)};
 const onC=h=>lum(h)>.18?'#111':'#fff';
-function loadLocalColours(){try{Object.assign(CC,JSON.parse(localStorage.getItem('chipColours')||'{}'))}catch(e){}}
 const ARTS=['All','Saved','Art studios','Drop-in','Community halls','Music','Dance','Theatre','Visual art','Film','Workshops','Pottery','Literary','Step-free'];
 let M=null,D=null,sel=null,mode='simple',art='All',q='',btab='All',openRow=null;
 const cv=$('#cv'),ctx=cv.getContext('2d');
@@ -289,19 +267,6 @@ function list(){const vs=D.venues.filter(match);if(me)vs.sort((a,b)=>away(a)-awa
 $('#ltop').innerHTML='<label class="search"><input id="lq" type="search" placeholder="Search spaces, neighbourhoods…" aria-label="Search list" autocomplete="off"></label><div class="chips" role="group" aria-label="Filter list"></div>';
 $('#lq').addEventListener('input',e=>{$('#q').value=e.target.value;$('#q').dispatchEvent(new Event('input'))});
 $('#cards').addEventListener('click',e=>{const c=e.target.closest('[data-go]');if(c){location.hash='map';setTimeout(()=>open(c.dataset.go,true),30)}});
-const leads=()=>D.venues.flatMap(v=>v.spaces.map(s=>({...s,venue:v.name}))).concat(D.unplaced.map(s=>({...s,venue:'Not on map',space:s.name})));
-const review=l=>l.confidence==='low'||(l.missing||[]).some(m=>m==='rate'||m==='capacity');
-function backend(){const L=leads();const ver=L.filter(l=>l.status==='verified');
-  $('#stats').innerHTML=[[L.length,'Spaces tracked'],[D.venues.length,'Venues on map'],[ver.length,'Venue-verified'],[L.length-ver.length,'AI-gathered'],[L.filter(review).length,'Needs a person to check']].map(([n,t])=>`<div class="stat"><b>${n}</b><span>${t}</span></div>`).join('');
-  $('#btabs').innerHTML=['All','Needs review','AI-gathered','Venue-verified'].map(t=>`<button class="chip" data-b="${t}" aria-pressed="${btab===t}">${t}</button>`).join('');
-  const R=L.filter(l=>btab==='All'||(btab==='Needs review'&&review(l))||(btab==='AI-gathered'&&l.status!=='verified')||(btab==='Venue-verified'&&l.status==='verified'));
-  $('#rows').innerHTML=R.length?R.map((l,i)=>`<tr><td data-l="Status"><span class="badge ${l.status==='verified'?'v':''}">${l.status==='verified'?'Venue-verified'+(l.verified_on?' '+esc(fmtDate(l.verified_on)):''):'AI-gathered'}</span></td>
-   <td data-l="Space"><b>${esc(l.space)}</b><div class="sub">${esc(l.venue)}</div></td><td data-l="Rate">${l.rate?esc(l.rate):'<span class="miss">Not found</span>'}</td>
-   <td data-l="Fits">${l.capacity?esc(l.capacity):'<span class="miss">Not found</span>'}</td><td data-l="Confidence"><span class="conf-${esc(l.confidence)}">${esc(l.confidence)}</span></td>
-   <td data-l="Source"><a href="${esc(safeUrl(l.primary_source))}" target="_blank" rel="noopener">${esc(host(l.primary_source))}</a></td><td><button class="rowbtn" data-r="${i}">${openRow===i?'Hide':'Review'}</button></td></tr>
-   ${openRow===i?`<tr class="more"><td colspan="7"><div><b>Missing:</b> ${esc((l.missing||[]).join(', ')||'nothing')}</div>${(l.sources||[]).map(s=>`<div>${esc(s.field)}: <a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">${esc(s.url)}</a></div>`).join('')}${l.notes?`<div style="margin-top:4px">${esc(l.notes)}</div>`:''}<div class="btns"><span class="sub">Invite links are made in the Google Sheet (Venue verify menu › Make invite links).</span></div></td></tr>`:''}`).join(''):'<tr><td colspan="7" class="empty">No venue has verified its listing yet. This tab fills as venues claim their pages.</td></tr>'}
-$('#btabs').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(b){btab=b.dataset.b;openRow=null;backend()}});
-$('#rows').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b){const i=+b.dataset.r;openRow=openRow===i?null:i;backend()}});
 function toggleFav(id){if(!id)return;const v=D.venues.find(x=>x.id===id);if(FAV.has(id)){FAV.delete(id);toast('Removed from saved')}else{FAV.add(id);toast('Saved ♥ Find it under the Saved bubble.')}saveFav();refresh()}
 function shareUrl(){return location.origin+location.pathname+'#saved='+[...FAV].map(encodeURIComponent).join(',')}
 $('#sharefav').onclick=async()=>{if(!FAV.size){toast('Save some venues first: open one and tap ♡.');return}
@@ -353,28 +318,17 @@ function verifyPage(id,tok){const v=D.venues.find(x=>x.id===id);const w=$('#vwra
     try{if(VERIFY_URL)await fetch(VERIFY_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(P)});else console.info('Demo mode, not sent',P);
       w.innerHTML=`<div class="vdone"><h1 style="margin-top:0">Thank you!</h1><p>We've received the details for <b>${esc(v.name)}</b>. Once a person has reviewed them, usually within a few days, your listing will show the verified badge.</p>${VERIFY_URL?'':'<p><b>Demo mode:</b> nothing was sent, because the review system isn\'t switched on yet.</p>'}</div><p><a class="btn" href="#map">See the map</a></p>`;window.scrollTo(0,0)}
     catch(x){btn.disabled=false;btn.textContent='Submit for review';err.textContent='Couldn\'t send. Check your connection and try again.'}}}
-function colourEditor(){$('#cedit').innerHTML=Object.keys(CC0).map(k=>`<label><input type="color" data-k="${esc(k)}" value="${CC[k]}" aria-label="${esc(k)} colour">${esc(k)}</label>`).join('')}
-$('#cedit').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;CC[k]=e.target.value;localStorage.setItem('chipColours',JSON.stringify(CC));refresh();$('#cmsg').textContent='Saved on this device. Not yet published for everyone.'});
-$('#creset').onclick=()=>{Object.assign(CC,CC0,D.colours||{});localStorage.removeItem('chipColours');colourEditor();refresh();$('#cmsg').textContent='Reset to the published colours.'};
-$('#csave').onclick=async()=>{const m=$('#cmsg');if(!VERIFY_URL){m.textContent='Publishing needs the review system switched on (see setup). For now the colours are saved on this device.';return}
-  let k=localStorage.getItem('adminKey')||prompt('Admin key (from the Google Sheet\'s Venue verify › Show admin key):');if(!k)return;localStorage.setItem('adminKey',k);
-  const out={};for(const x of Object.keys(CC0))out[x]=CC[x];m.textContent='Publishing…';
-  try{await fetch(VERIFY_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({type:'colours',key:k,colours:out})});m.textContent='Sent. The live site updates in about a minute. If it doesn\'t, check the admin key.'}catch(e){m.textContent='Couldn\'t send. Try again.'}};
-async function editorLink(code){history.replaceState(null,'',location.pathname+'#map');
-  if(code==='off'){localStorage.removeItem('editor');EDITOR=false;toast('Editor mode off on this device.')}
-  else if(crypto.subtle&&await sha256(code)===EDITOR_HASH){localStorage.setItem('editor',EDITOR_HASH);EDITOR=true;toast('Editor mode on. The Back end tab is now visible on this device.');location.hash='backend'}
-  else toast('That editor link is not valid.');route()}
+
 function route(){let h=location.hash.slice(1);
-  if(h.startsWith('editor=')){editorLink(decodeURIComponent(h.slice(7)));return}
-  $('nav a[data-v=backend]').hidden=!EDITOR;if(h==='backend'&&!EDITOR)h='map';
-  if(h.startsWith('saved=')){shared=h.slice(6).split(',').map(decodeURIComponent).filter(Boolean).slice(0,200);art='Shared list';history.replaceState(null,'',location.pathname+'#list');h='list';sharedBanner();refresh()}const vm=h.match(/^verify\/([^/]+)\/([^/?]+)/);const v=vm?'verify':['map','list','backend'].includes(h)?h:'map';
-  for(const s of['map','list','backend','verify'])$('#v-'+s).hidden=s!==v;$('nav').hidden=v==='verify';if(vm)verifyPage(decodeURIComponent(vm[1]),decodeURIComponent(vm[2]));for(const a of document.querySelectorAll('nav a'))a.toggleAttribute('aria-current',a.dataset.v===v),a.dataset.v===v&&a.setAttribute('aria-current','page');
+
+  if(h.startsWith('saved=')){shared=h.slice(6).split(',').map(decodeURIComponent).filter(Boolean).slice(0,200);art='Shared list';history.replaceState(null,'',location.pathname+'#list');h='list';sharedBanner();refresh()}const vm=h.match(/^verify\/([^/]+)\/([^/?]+)/);const v=vm?'verify':['map','list'].includes(h)?h:'map';
+  for(const s of['map','list','verify'])$('#v-'+s).hidden=s!==v;$('nav').hidden=v==='verify';if(vm)verifyPage(decodeURIComponent(vm[1]),decodeURIComponent(vm[2]));for(const a of document.querySelectorAll('nav a'))a.toggleAttribute('aria-current',a.dataset.v===v),a.dataset.v===v&&a.setAttribute('aria-current','page');
   if(v==='map')requestAnimationFrame(size)}
 addEventListener('hashchange',route);
 new ResizeObserver(()=>{if(!$('#v-map').hidden)size()}).observe(cv);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
 new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-Promise.all([fetch('data/map.json').then(r=>r.json()),fetch('data/venues.json',{cache:'no-cache'}).then(r=>r.json()),fetch('data/colours.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([m,d,c])=>{M=m;D=d;D.colours=c;Object.assign(CC,c);loadLocalColours();colourEditor();const nv=D.venues.filter(v=>v.verified_on).length;$('#llede').textContent='Gathered from venue websites and the EFCL community hall map. '+(nv?nv+' venue'+(nv>1?'s have':' has')+' verified their own listing.':'Nothing is venue-verified yet.');refresh();backend();route();requestAnimationFrame(()=>{size();if(!me)fitAll()})})
+Promise.all([fetch('data/map.json').then(r=>r.json()),fetch('data/venues.json',{cache:'no-cache'}).then(r=>r.json()),fetch('data/colours.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([m,d,c])=>{M=m;D=d;D.colours=c;Object.assign(CC,c);const nv=D.venues.filter(v=>v.verified_on).length;$('#llede').textContent='Gathered from venue websites and the EFCL community hall map. '+(nv?nv+' venue'+(nv>1?'s have':' has')+' verified their own listing.':'Nothing is venue-verified yet.');refresh();route();requestAnimationFrame(()=>{size();if(!me)fitAll()})})
  .catch(()=>{$('#v-map').insertAdjacentHTML('beforeend','<p class="empty" style="position:absolute;inset:40% 0 auto">Could not load the map data. Reload to try again.</p>')});
 }
 </script>

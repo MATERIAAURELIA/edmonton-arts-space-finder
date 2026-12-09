@@ -10,7 +10,7 @@ You'll need your Google account and your GitHub account (MATERIAAURELIA).
 5. Generate, then copy the token (you only see it once).
 
 ## 2. Make the Google Sheet and paste the script
-1. Create a new Google Sheet named **Arts Space Finder – Verifications**.
+1. Open the Google Sheet **Arts Space Finder – Back end** (already created and shared with the editors).
 2. **Extensions** → **Apps Script**.
 3. Delete what's there, paste in everything from `apps-script/Code.gs`, and click **Save**.
 4. Go back to the Sheet and reload it. A **Venue verify** menu appears.
@@ -32,5 +32,8 @@ You'll need your Google account and your GitHub account (MATERIAAURELIA).
 - Every submission and decision is logged in the **Submissions** tab, and every change is a GitHub commit, so anything can be undone.
 - "Anything else" notes (e.g. a new room) are never applied automatically. Add those by hand or ask Claude.
 
-## Keyword colours
-In the Back end tab, change colours with the pickers. They apply on your device straight away. **Save for everyone** asks once for the admin key (**Venue verify** → **Show admin key**) and then publishes them to the live site.
+## The Back end lives in this Sheet
+The public site has no Back end. Only people the Sheet is shared with can see it.
+- **Leads** tab: every space with its rate, capacity, access, confidence, source, and what still needs checking. Use the filter buttons in the header row. To pull in the latest live data, use **Venue verify** → **Refresh Leads from the live site**.
+- **Colours** tab: one row per filter bubble. Type a colour like `#F472B6`, then use **Venue verify** → **Publish colours**. It's live in about a minute.
+- **Submissions** and **Links** tabs: venue verifications and invite links (see above).
