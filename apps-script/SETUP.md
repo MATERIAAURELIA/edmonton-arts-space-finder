@@ -27,7 +27,7 @@ You'll need your Google account and your GitHub account (MATERIAAURELIA).
 
 ## What happens next
 - A venue opens its link, corrects its listing and submits.
-- You get an email showing exactly what changed, with **Approve and publish** and **Reject** buttons. The venue gets a short "thanks, we'll review" email. To turn that off, set `THANK_VENUE = false` at the top of the script.
+- The approver (tse.shawn@gmail.com by default; change it with **Venue verify** → **Set who approves submissions**) gets an email showing exactly what changed, with **Approve and publish** and **Reject** buttons. The venue gets a short "thanks, we'll review" email. To turn that off, set `THANK_VENUE = false` at the top of the script.
 - **Approve** updates the map on GitHub with a **✓ Verified by the venue · date** badge. It's live in about a minute.
 - Every submission and decision is logged in the **Submissions** tab, and every change is a GitHub commit, so anything can be undone.
 - "Anything else" notes (e.g. a new room) are never applied automatically. Add those by hand or ask Claude.

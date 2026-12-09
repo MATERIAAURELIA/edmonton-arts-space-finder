@@ -12,6 +12,7 @@ const REPO = 'MATERIAAURELIA/edmonton-arts-space-finder';
 const BRANCH = 'main';
 const SITE_URL = 'https://materiaaurelia.github.io/edmonton-arts-space-finder/';
 const TZ = 'America/Edmonton';
+const DEFAULT_APPROVERS = 'tse.shawn@gmail.com'; // who gets the Approve / Reject emails (change with the menu, no redeploy)
 const THANK_VENUE = true;            // send the venue a short "received, we'll review" email
 const SUB_HEAD = ['Received', 'Venue ID', 'Venue', 'Contact name', 'Role', 'Contact email', 'Phone', 'Changes', 'Anything else', 'Status', 'Decided', 'Payload'];
 const LINK_HEAD = ['Venue ID', 'Venue', 'Email (public listing)', 'Invite link', 'Draft made'];
@@ -23,6 +24,7 @@ function onOpen() {
     .addItem('Refresh Leads from the live site', 'refreshLeads')
     .addItem('Publish colours from the Colours tab', 'publishColours')
     .addSeparator()
+    .addItem('Set who approves submissions', 'setApprovers')
     .addItem('Make invite links', 'makeLinks')
     .addItem('Make Gmail drafts for invites (does not send)', 'makeDrafts')
     .addToUi();
@@ -36,7 +38,20 @@ function setup() {
   if (r.getSelectedButton() === ui.Button.OK && r.getResponseText().trim()) P.setProperty('GITHUB_TOKEN', r.getResponseText().trim());
   sheet_('Submissions', SUB_HEAD); sheet_('Links', LINK_HEAD); leadsSheet_(); coloursSheet_();
   getFile_('data/venues.json'); // fails loudly if the token is wrong
-  ui.alert('Set up done. A Colours tab was added; use the menu to refresh Leads or publish colours.\n\nApproval emails go to ' + P.getProperty('ADMIN_EMAIL') + '.\nNext: Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone), then send Claude the web app URL.');
+  ui.alert('Approve / Reject emails go to: ' + approvers_() + ' (change with Venue verify > Set who approves submissions).\n\nSet up done. A Colours tab was added; use the menu to refresh Leads or publish colours.\nNext: Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone), then send Claude the web app URL.');
+}
+
+function approvers_() {
+  return PropertiesService.getScriptProperties().getProperty('APPROVERS') || DEFAULT_APPROVERS;
+}
+function setApprovers() {
+  const ui = SpreadsheetApp.getUi();
+  const r = ui.prompt('Who approves submissions?', 'Email address(es) that get the Approve / Reject emails, separated by commas.\nNow: ' + approvers_(), ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const list = r.getResponseText().split(',').map(x => x.trim()).filter(Boolean);
+  if (!list.length || list.some(x => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) { ui.alert('Not saved: please enter valid email addresses.'); return; }
+  PropertiesService.getScriptProperties().setProperty('APPROVERS', list.join(','));
+  ui.alert('Saved. Approve / Reject emails now go to: ' + list.join(', '));
 }
 
 // ---------- back end: leads & colours ----------
@@ -161,7 +176,7 @@ function doPost(e) {
   const url = ScriptApp.getService().getUrl();
   const btn = (a, label, col) => '<a href="' + url + '?a=' + a + '&r=' + row + '&s=' + sigFor_(a + ':' + row) + '" style="display:inline-block;background:' + col + ';color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:bold;margin-right:8px">' + label + '</a>';
   MailApp.sendEmail({
-    to: props.getProperty('ADMIN_EMAIL'),
+    to: approvers_(),
     subject: 'Venue verification to review: ' + res.venueName,
     htmlBody: '<p><b>' + esc_(res.venueName) + '</b> submitted their listing.</p>' +
       '<p>From: ' + esc_(P.contact.name) + ' (' + esc_(P.contact.role) + '), ' + esc_(P.contact.email) + (P.contact.phone ? ', ' + esc_(P.contact.phone) : '') + '</p>' +
