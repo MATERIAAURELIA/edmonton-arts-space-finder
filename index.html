@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Edmonton Arts Space Finder</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0F766E">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Arts Spaces">
 <meta name="claude:search" content="A free map of Edmonton spaces artists can rent: theatres, halls, studios, galleries and pottery studios. Filter by art form or step-free access, tap a pin for rate, capacity and access, and switch between a simple and a detailed card. A back-end tab shows every fact with the web page it came from. Pilot of a venue directory, like a map app made for artists.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -58,6 +64,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;backgr
 .sheet[hidden]{display:none}
 .grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 8px}
 .head{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.head>div:first-child{min-width:0;flex:1}.head h1{overflow-wrap:anywhere}
+.tools .btn{width:auto;flex:none}
 h1,h2{margin:0;line-height:1.2}
 h1{font-size:20px}h2{font-size:16px}
 .sub{font-size:13px;color:var(--mute)}
@@ -116,6 +124,13 @@ tr.more td{background:var(--soft);font-size:13px}
 .cedit input{width:34px;height:28px;border:0;padding:0;background:none}
 .panel{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:14px 0}
 .panel h2{font-size:16px;margin:0 0 2px}
+.fav{flex:none;width:40px;height:40px;border-radius:20px;border:1px solid var(--line);background:var(--bg);font-size:20px;line-height:1;color:#E11D48}
+.fav[aria-pressed=true]{background:#FFE4E6;border-color:#FDA4AF}
+.hbtns{display:flex;gap:8px}
+.card .heart{color:#E11D48;font-size:15px;margin-left:4px}
+.banner{border:1px solid #FDA4AF;background:color-mix(in srgb,#FB7185 14%,var(--bg));border-radius:14px;padding:12px 14px;margin:10px 0;display:grid;gap:8px}
+.banner b{font-size:15px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 @media(prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}}}
 </style>
 </head>
@@ -141,7 +156,9 @@ tr.more td{background:var(--soft);font-size:13px}
   <section class="view" id="v-list" hidden aria-label="List"><div class="page list"><div class="wrap">
     <h1>Spaces for artists in Edmonton</h1>
     <p class="lede" id="llede">Gathered from venue websites and the EFCL community hall map.</p>
+    <div id="sharebanner"></div>
     <div class="top" id="ltop"></div>
+    <div class="tools"><button class="btn" type="button" id="sharefav">Share my saved list</button><button class="btn" type="button" id="install" hidden>📲 Add to Home Screen</button></div>
     <div id="cards"></div>
   </div></div></section>
   <section class="view" id="v-backend" hidden aria-label="Back end"><div class="page"><div class="wrap">
@@ -170,12 +187,12 @@ const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){retu
 const safeUrl=u=>/^(https?:|mailto:)/.test(u||'')?u:'#';
 // Google Apps Script web app URL (set after deploying apps-script/Code.gs). Empty = demo mode.
 const VERIFY_URL='';
-const CC0={'Art studios':'#C084FC','Drop-in':'#22D3EE','Community halls':'#FB923C','Music':'#60A5FA','Dance':'#F472B6','Theatre':'#F87171','Visual art':'#FACC15','Film':'#A3E635','Workshops':'#34D399','Pottery':'#F59E8B','Literary':'#A5B4FC','Step-free':'#2DD4BF'};
+const CC0={'Saved':'#FB7185','Art studios':'#C084FC','Drop-in':'#22D3EE','Community halls':'#FB923C','Music':'#60A5FA','Dance':'#F472B6','Theatre':'#F87171','Visual art':'#FACC15','Film':'#A3E635','Workshops':'#34D399','Pottery':'#F59E8B','Literary':'#A5B4FC','Step-free':'#2DD4BF'};
 const CC={...CC0};
 const lum=h=>{const n=parseInt(h.slice(1),16),f=c=>{c/=255;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4};return .2126*f(n>>16)+.7152*f(n>>8&255)+.0722*f(n&255)};
 const onC=h=>lum(h)>.18?'#111':'#fff';
 function loadLocalColours(){try{Object.assign(CC,JSON.parse(localStorage.getItem('chipColours')||'{}'))}catch(e){}}
-const ARTS=['All','Art studios','Drop-in','Community halls','Music','Dance','Theatre','Visual art','Film','Workshops','Pottery','Literary','Step-free'];
+const ARTS=['All','Saved','Art studios','Drop-in','Community halls','Music','Dance','Theatre','Visual art','Film','Workshops','Pottery','Literary','Step-free'];
 let M=null,D=null,sel=null,mode='simple',art='All',q='',btab='All',openRow=null;
 const cv=$('#cv'),ctx=cv.getContext('2d');
 let cx=0,cy=0,sc=0.05,W=0,H=0,me=null;
@@ -184,12 +201,17 @@ const away=v=>me?km(me.lat,me.lon,v.lat,v.lon):null;
 const fmtKm=d=>d<1?Math.round(d*1000/50)*50+' m away':d.toFixed(1)+' km away';
 const isFree=s=>/accessible|step-free/i.test(s.accessibility||'')&&!/^not |stairs only|^partly/i.test(s.accessibility||'');
 const vArts=v=>[...new Set(v.spaces.flatMap(s=>s.art_forms||[]))];
+let FAV=new Set();try{FAV=new Set(JSON.parse(localStorage.getItem('favs')||'[]'))}catch(e){}
+const saveFav=()=>{try{localStorage.setItem('favs',JSON.stringify([...FAV]))}catch(e){}};
+let shared=null; // ids from a shared link being viewed
 const match=v=>{
+  if(art==='Saved'&&!FAV.has(v.id))return false;
+  if(art==='Shared list'&&!(shared||[]).includes(v.id))return false;
   if(art==='Step-free'&&!v.spaces.some(isFree))return false;
   if(art==='Art studios'&&!vArts(v).includes('Art studio'))return false;
   if(art==='Community halls'&&!v.hall)return false;
   if(art==='Drop-in'&&!v.spaces.some(s=>s.drop_in))return false;
-  if(!['All','Step-free','Art studios','Drop-in','Community halls'].includes(art)&&!vArts(v).includes(art))return false;
+  if(!['All','Saved','Shared list','Step-free','Art studios','Drop-in','Community halls'].includes(art)&&!vArts(v).includes(art))return false;
   if(q){const t=(v.name+' '+(v.address||'')+' '+(v.neighbourhood||'')+' '+v.spaces.map(s=>s.space+' '+(s.art_forms||[]).join(' ')).join(' ')).toLowerCase();if(!q.split(/\s+/).every(w=>t.includes(w)))return false}
   return true};
 const proj=(lat,lon)=>[(lon-M.lon0)*M.k,-(lat-M.lat0)*110540];
@@ -239,7 +261,7 @@ function acc(s){if(!s.accessibility)return '<span class="miss">Access not listed
 function card(v){const arts=vArts(v);const S=v.spaces;
   return `<div class="grab"></div><div class="head"><div><h1>${esc(v.name)}</h1><div class="sub">${esc(v.address||'Address not listed')}${v.neighbourhood?' · '+esc(v.neighbourhood):''}${me?' · <span class="dist">'+fmtKm(away(v))+'</span>':''}</div>
   ${v.verified_on?`<div class="vbadge">✓ Verified by the venue · ${esc(fmtDate(v.verified_on))}</div>`:''}<div class="prov"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>${v.efcl?'From the EFCL community hall map':'From the venue\'s public website'} ${v.verified_on?' · details confirmed by venue':' · checked Dec 9 · not yet venue-verified'}${v.approx?' · pin approximate':''}</div></div>
-  <button class="x" id="close" aria-label="Close">×</button></div>
+  <div class="hbtns"><button class="fav" id="fav" aria-pressed="${FAV.has(v.id)}" aria-label="${FAV.has(v.id)?'Remove from saved':'Save this venue'}">${FAV.has(v.id)?'♥':'♡'}</button><button class="x" id="close" aria-label="Close">×</button></div></div>
   <div class="tags">${(arts.length?arts:['Arts use not listed']).map(a=>`<span class="tag">${esc(a)}</span>`).join('')}</div>
   <div class="seg" role="group" aria-label="Card detail"><button data-m="simple" aria-pressed="${mode==='simple'}">Simple</button><button data-m="detailed" aria-pressed="${mode==='detailed'}">Detailed</button></div>
   ${S.map(s=>`<div class="sp"><b>${esc(s.space)}</b>${s.drop_in?' <span class="tag">Drop-in</span>':''}<div class="${s.rate?'rate':'miss'}">${esc(s.rate||'Rate not listed online')}</div>
@@ -249,13 +271,14 @@ function card(v){const arts=vArts(v);const S=v.spaces;
   ${mode==='simple'?`<div class="btns"><a class="btn pri" href="${esc(safeUrl(S.find(s=>s.booking_url)?.booking_url||S[0].primary_source))}" target="_blank" rel="noopener">Book / enquire</a><button class="btn" data-m="detailed">More details</button></div>`:''}`}
 function open(id,pan){sel=id;const v=D.venues.find(x=>x.id===id);const sh=$('#sheet');sh.hidden=false;sh.innerHTML=card(v);sh.scrollTop=0;
   if(pan){const[x,y]=proj(v.lat,v.lon);if(sc<0.12)sc=0.12;cx=x;cy=y+H*0.22/sc;draw()}pins()}
-$('#sheet').addEventListener('click',e=>{if(e.target.closest('#close')){sel=null;$('#sheet').hidden=true;pins();return}const m=e.target.closest('[data-m]');if(m){mode=m.dataset.m;open(sel,false)}});
+$('#sheet').addEventListener('click',e=>{if(e.target.closest('#close')){sel=null;$('#sheet').hidden=true;pins();return}
+  if(e.target.closest('#fav')){toggleFav(sel);open(sel,false);return}const m=e.target.closest('[data-m]');if(m){mode=m.dataset.m;open(sel,false)}});
 function chips(el){el.innerHTML=ARTS.map(a=>`<button class="chip" data-a="${esc(a)}" aria-pressed="${art===a}"${CC[a]?` style="--c:${CC[a]};--t:${onC(CC[a])}"`:''}>${esc(a)}</button>`).join('')}
 function refresh(){chips($('#chips'));pins();list();const lt=$('#ltop .chips');if(lt)chips(lt)}
 document.addEventListener('click',e=>{const c=e.target.closest('[data-a]');if(c){art=c.dataset.a;refresh()}});
 $('#q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();const lq=$('#lq');if(lq&&lq.value!==e.target.value)lq.value=e.target.value;refresh()});
-function list(){const vs=D.venues.filter(match);if(me)vs.sort((a,b)=>away(a)-away(b));$('#cards').innerHTML=vs.length?vs.map(v=>`<button class="card" data-go="${esc(v.id)}"><h2>${esc(v.name)}</h2>${v.verified_on?`<div class="vbadge">✓ Venue-verified · ${esc(fmtDate(v.verified_on))}</div>`:''}<div class="sub">${esc(v.neighbourhood||v.address||'')}${me?' · <span class="dist">'+fmtKm(away(v))+'</span>':''}</div>
-  <div class="tags">${vArts(v).map(a=>`<span class="tag">${esc(a)}</span>`).join('')}</div><div class="sub">${v.spaces.length} space${v.spaces.length>1?'s':''} · ${v.spaces.some(isFree)?'<span class="acc-ok">Step-free option</span>':'Access: check details'} · ${esc(v.spaces.find(s=>s.rate)?.rate||'Rate not listed')}</div></button>`).join(''):'<p class="empty">No spaces match. Try another filter.</p>'}
+function list(){const vs=D.venues.filter(match);if(me)vs.sort((a,b)=>away(a)-away(b));$('#cards').innerHTML=vs.length?vs.map(v=>`<button class="card" data-go="${esc(v.id)}"><h2>${esc(v.name)}${FAV.has(v.id)?'<span class="heart" aria-label="saved"> ♥</span>':''}</h2>${v.verified_on?`<div class="vbadge">✓ Venue-verified · ${esc(fmtDate(v.verified_on))}</div>`:''}<div class="sub">${esc(v.neighbourhood||v.address||'')}${me?' · <span class="dist">'+fmtKm(away(v))+'</span>':''}</div>
+  <div class="tags">${vArts(v).map(a=>`<span class="tag">${esc(a)}</span>`).join('')}</div><div class="sub">${v.spaces.length} space${v.spaces.length>1?'s':''} · ${v.spaces.some(isFree)?'<span class="acc-ok">Step-free option</span>':'Access: check details'} · ${esc(v.spaces.find(s=>s.rate)?.rate||'Rate not listed')}</div></button>`).join(''):(art==='Saved'&&!FAV.size?'<p class="empty">Nothing saved yet. Open a venue and tap ♡ to save it here.</p>':'<p class="empty">No spaces match. Try another filter.</p>')}
 $('#ltop').innerHTML='<label class="search"><input id="lq" type="search" placeholder="Search spaces, neighbourhoods…" aria-label="Search list" autocomplete="off"></label><div class="chips" role="group" aria-label="Filter list"></div>';
 $('#lq').addEventListener('input',e=>{$('#q').value=e.target.value;$('#q').dispatchEvent(new Event('input'))});
 $('#cards').addEventListener('click',e=>{const c=e.target.closest('[data-go]');if(c){location.hash='map';setTimeout(()=>open(c.dataset.go,true),30)}});
@@ -272,6 +295,23 @@ function backend(){const L=leads();const ver=L.filter(l=>l.status==='verified');
    ${openRow===i?`<tr class="more"><td colspan="7"><div><b>Missing:</b> ${esc((l.missing||[]).join(', ')||'nothing')}</div>${(l.sources||[]).map(s=>`<div>${esc(s.field)}: <a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">${esc(s.url)}</a></div>`).join('')}${l.notes?`<div style="margin-top:4px">${esc(l.notes)}</div>`:''}<div class="btns"><span class="sub">Invite links are made in the Google Sheet (Venue verify menu › Make invite links).</span></div></td></tr>`:''}`).join(''):'<tr><td colspan="7" class="empty">No venue has verified its listing yet. This tab fills as venues claim their pages.</td></tr>'}
 $('#btabs').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(b){btab=b.dataset.b;openRow=null;backend()}});
 $('#rows').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b){const i=+b.dataset.r;openRow=openRow===i?null:i;backend()}});
+function toggleFav(id){if(!id)return;const v=D.venues.find(x=>x.id===id);if(FAV.has(id)){FAV.delete(id);toast('Removed from saved')}else{FAV.add(id);toast('Saved ♥ Find it under the Saved bubble.')}saveFav();refresh()}
+function shareUrl(){return location.origin+location.pathname+'#saved='+[...FAV].map(encodeURIComponent).join(',')}
+$('#sharefav').onclick=async()=>{if(!FAV.size){toast('Save some venues first: open one and tap ♡.');return}
+  const url=shareUrl(),text='My saved arts spaces in Edmonton ('+FAV.size+')';
+  try{if(navigator.share){await navigator.share({title:text,url});return}}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);toast('Link copied. Paste it anywhere to share or open on another device.')}catch(e){prompt('Copy this link:',url)}};
+function sharedBanner(){const b=$('#sharebanner');if(!shared){b.innerHTML='';return}
+  const n=shared.filter(id=>D.venues.some(v=>v.id===id)).length;const add=shared.filter(id=>!FAV.has(id)&&D.venues.some(v=>v.id===id)).length;
+  b.innerHTML=`<div class="banner" role="region" aria-label="Shared list"><b>Someone shared ${n} venue${n===1?'':'s'} with you</b><div class="btns">${add?`<button class="btn pri" type="button" id="sadd">Add ${add} to my saved</button>`:'<span class="sub">All already in your saved list.</span>'}<button class="btn" type="button" id="sclose">Done</button></div></div>`;
+  const a=$('#sadd');if(a)a.onclick=()=>{shared.forEach(id=>{if(D.venues.some(v=>v.id===id))FAV.add(id)});saveFav();toast('Added to your saved list');shared=null;art='Saved';sharedBanner();refresh()};
+  $('#sclose').onclick=()=>{shared=null;art='All';sharedBanner();refresh()}}
+// Add to Home Screen
+let installEvt=null;const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('#install').hidden=false});
+if(!standalone&&/iphone|ipad|ipod/i.test(navigator.userAgent))$('#install').hidden=false;
+$('#install').onclick=async()=>{if(installEvt){installEvt.prompt();await installEvt.userChoice;installEvt=null;$('#install').hidden=true}else toast('On iPhone: tap the Share button ⬆︎ in Safari, then "Add to Home Screen".')};
+if('serviceWorker' in navigator&&/github\.io$|^localhost$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
 function fmtDate(d){const x=new Date(d+'T12:00:00');return isNaN(x)?d:x.toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric'})}
 const FORMS=['Music','Dance','Theatre','Visual art','Film','Workshops','Pottery','Literary','Art studio','Community hall'];
 const ACC=['Step-free','Partly step-free','Stairs only','Not sure'];
@@ -313,7 +353,8 @@ $('#csave').onclick=async()=>{const m=$('#cmsg');if(!VERIFY_URL){m.textContent='
   let k=localStorage.getItem('adminKey')||prompt('Admin key (from the Google Sheet\'s Venue verify › Show admin key):');if(!k)return;localStorage.setItem('adminKey',k);
   const out={};for(const x of Object.keys(CC0))out[x]=CC[x];m.textContent='Publishing…';
   try{await fetch(VERIFY_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({type:'colours',key:k,colours:out})});m.textContent='Sent. The live site updates in about a minute. If it doesn\'t, check the admin key.'}catch(e){m.textContent='Couldn\'t send. Try again.'}};
-function route(){const h=location.hash.slice(1);const vm=h.match(/^verify\/([^/]+)\/([^/?]+)/);const v=vm?'verify':['map','list','backend'].includes(h)?h:'map';
+function route(){let h=location.hash.slice(1);
+  if(h.startsWith('saved=')){shared=h.slice(6).split(',').map(decodeURIComponent).filter(Boolean).slice(0,200);art='Shared list';history.replaceState(null,'',location.pathname+'#list');h='list';sharedBanner();refresh()}const vm=h.match(/^verify\/([^/]+)\/([^/?]+)/);const v=vm?'verify':['map','list','backend'].includes(h)?h:'map';
   for(const s of['map','list','backend','verify'])$('#v-'+s).hidden=s!==v;$('nav').hidden=v==='verify';if(vm)verifyPage(decodeURIComponent(vm[1]),decodeURIComponent(vm[2]));for(const a of document.querySelectorAll('nav a'))a.toggleAttribute('aria-current',a.dataset.v===v),a.dataset.v===v&&a.setAttribute('aria-current','page');
   if(v==='map')requestAnimationFrame(size)}
 addEventListener('hashchange',route);
