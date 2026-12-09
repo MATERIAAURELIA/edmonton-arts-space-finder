@@ -38,6 +38,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;backgr
 .pins{position:absolute;inset:0;pointer-events:none}
 .pin{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;border:3px solid #fff;background:var(--accent);box-shadow:0 2px 6px rgba(0,0,0,.3);padding:0;color:var(--onaccent);font-size:11px;font-weight:700}
 .pin.off{background:#9AA29E;width:18px;height:18px;font-size:0}
+.pin.hall{width:20px;height:20px;border-width:2px;background:#B8772E;font-size:0}
+.pin.hall.off{width:10px;height:10px;border-width:1px;background:#9AA29E}
 .pin.on{width:42px;height:42px;background:var(--ink);color:var(--bg);box-shadow:0 0 0 3px var(--accent),0 3px 10px rgba(0,0,0,.35);z-index:2}
 .ctrls{position:absolute;z-index:4;right:12px;display:flex;flex-direction:column;gap:8px;bottom:20px}
 .ctrls button{width:44px;height:44px;border-radius:22px;border:0;background:var(--bg);box-shadow:0 1px 6px rgba(0,0,0,.2);font-size:20px;font-weight:600}
@@ -139,7 +141,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return ''}};
 const safeUrl=u=>/^(https?:|mailto:)/.test(u||'')?u:'#';
-const ARTS=['All','Music','Dance','Theatre','Visual art','Film','Workshops','Pottery','Literary','Step-free'];
+const ARTS=['All','Art studios','Drop-in','Community halls','Music','Dance','Theatre','Visual art','Film','Workshops','Pottery','Literary','Step-free'];
 let M=null,D=null,sel=null,mode='simple',art='All',q='',btab='All',openRow=null;
 const cv=$('#cv'),ctx=cv.getContext('2d');
 let cx=0,cy=0,sc=0.05,W=0,H=0,me=null;
@@ -150,7 +152,10 @@ const isFree=s=>/accessible|step-free/i.test(s.accessibility||'')&&!/^not |stair
 const vArts=v=>[...new Set(v.spaces.flatMap(s=>s.art_forms||[]))];
 const match=v=>{
   if(art==='Step-free'&&!v.spaces.some(isFree))return false;
-  if(art!=='All'&&art!=='Step-free'&&!vArts(v).includes(art))return false;
+  if(art==='Art studios'&&!vArts(v).includes('Art studio'))return false;
+  if(art==='Community halls'&&!v.hall)return false;
+  if(art==='Drop-in'&&!v.spaces.some(s=>s.drop_in))return false;
+  if(!['All','Step-free','Art studios','Drop-in','Community halls'].includes(art)&&!vArts(v).includes(art))return false;
   if(q){const t=(v.name+' '+(v.address||'')+' '+(v.neighbourhood||'')+' '+v.spaces.map(s=>s.space+' '+(s.art_forms||[]).join(' ')).join(' ')).toLowerCase();if(!q.split(/\s+/).every(w=>t.includes(w)))return false}
   return true};
 const proj=(lat,lon)=>[(lon-M.lon0)*M.k,-(lat-M.lat0)*110540];
@@ -174,8 +179,8 @@ function paint(){raf=0;if(!M||!W)return;
       ctx.save();ctx.translate(sx,sy);ctx.rotate(a*Math.PI/180);ctx.fillText(l,0,-6);ctx.restore()}}
   if(me){const[x,y]=toS(...proj(me.lat,me.lon));if(me.acc){ctx.fillStyle='rgba(37,99,235,.15)';ctx.beginPath();ctx.arc(x,y,Math.max(8,me.acc*sc),0,7);ctx.fill()}ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,10,0,7);ctx.fill();ctx.fillStyle='#2563EB';ctx.beginPath();ctx.arc(x,y,7,0,7);ctx.fill()}
   placePins()}
-function placePins(){for(const b of document.querySelectorAll('.pin')){const v=D.venues.find(x=>x.id===b.dataset.id);const[x,y]=toS(...proj(v.lat,v.lon));b.style.left=x+'px';b.style.top=y+'px'}}
-function pins(){$('#pins').innerHTML=D.venues.map(v=>{const on=sel===v.id,m=match(v);return `<button class="pin ${on?'on':m?'':'off'}" data-id="${esc(v.id)}" aria-label="${esc(v.name)}${m?'':' (filtered out)'}" ${m||on?'':'tabindex="-1"'}>${v.spaces.length>1?v.spaces.length:''}</button>`}).join('');placePins()}
+let VI=null;function placePins(){VI=VI||Object.fromEntries(D.venues.map(v=>[v.id,v]));for(const b of document.querySelectorAll('.pin')){const v=VI[b.dataset.id];const[x,y]=toS(...proj(v.lat,v.lon));b.style.left=x+'px';b.style.top=y+'px'}}
+function pins(){$('#pins').innerHTML=[...D.venues].sort((a,b)=>(b.efcl?1:0)-(a.efcl?1:0)).map(v=>{const on=sel===v.id,m=match(v);return `<button class="pin ${v.efcl?'hall ':''}${on?'on':m?'':'off'}" data-id="${esc(v.id)}" aria-label="${esc(v.name)}${m?'':' (filtered out)'}" ${m||on?'':'tabindex="-1"'}>${!v.efcl&&v.spaces.length>1?v.spaces.length:''}</button>`}).join('');placePins()}
 function fitAll(){const ps=D.venues.filter(match).map(v=>proj(v.lat,v.lon));if(!ps.length)return;const xs=ps.map(p=>p[0]),ys=ps.map(p=>p[1]);
   const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);const top=130,bot=40;
   sc=Math.max(0.02,Math.min((W-70)/Math.max(1,x1-x0),(H-top-bot-40)/Math.max(1,y1-y0),0.4));
@@ -199,11 +204,11 @@ $('#pins').addEventListener('click',e=>{const b=e.target.closest('.pin');if(b)op
 function acc(s){if(!s.accessibility)return '<span class="miss">Access not listed</span>';return `<span class="${isFree(s)?'acc-ok':'acc-no'}">${esc(isFree(s)?'Step-free':/stairs|not wheel/i.test(s.accessibility)?'Stairs':'See access notes')}</span>`}
 function card(v){const arts=vArts(v);const S=v.spaces;
   return `<div class="grab"></div><div class="head"><div><h1>${esc(v.name)}</h1><div class="sub">${esc(v.address||'Address not listed')}${v.neighbourhood?' · '+esc(v.neighbourhood):''}${me?' · <span class="dist">'+fmtKm(away(v))+'</span>':''}</div>
-  <div class="prov"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>From the venue's public website · checked Dec 9 · not yet venue-verified${v.approx?' · pin approximate':''}</div></div>
+  <div class="prov"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>${v.efcl?'From the EFCL community hall map':'From the venue\'s public website'} · checked Dec 9 · not yet venue-verified${v.approx?' · pin approximate':''}</div></div>
   <button class="x" id="close" aria-label="Close">×</button></div>
   <div class="tags">${(arts.length?arts:['Arts use not listed']).map(a=>`<span class="tag">${esc(a)}</span>`).join('')}</div>
   <div class="seg" role="group" aria-label="Card detail"><button data-m="simple" aria-pressed="${mode==='simple'}">Simple</button><button data-m="detailed" aria-pressed="${mode==='detailed'}">Detailed</button></div>
-  ${S.map(s=>`<div class="sp"><b>${esc(s.space)}</b><div class="${s.rate?'rate':'miss'}">${esc(s.rate||'Rate not listed online')}</div>
+  ${S.map(s=>`<div class="sp"><b>${esc(s.space)}</b>${s.drop_in?' <span class="tag">Drop-in</span>':''}<div class="${s.rate?'rate':'miss'}">${esc(s.rate||'Rate not listed online')}</div>
    <div class="sub">${s.capacity?'Fits '+esc(s.capacity):'<span class="miss">Capacity not listed</span>'} · ${acc(s)}</div>
    ${mode==='detailed'?`<div class="det">${s.space_types?.length?`<ul>${s.space_types.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}${s.accessibility?`<div>Access: ${esc(s.accessibility)}</div>`:''}${s.notes?`<div>${esc(s.notes)}</div>`:''}
    <div class="btns">${s.booking_url?`<a class="btn pri" href="${esc(safeUrl(s.booking_url))}" target="_blank" rel="noopener">${/^mailto:/.test(s.booking_url)?'Email: '+esc(s.booking_url.slice(7)):'Book / enquire'}</a>`:''}<a class="btn" href="${esc(safeUrl(s.primary_source))}" target="_blank" rel="noopener">Source: ${esc(host(s.primary_source))}</a></div></div>`:''}</div>`).join('')}
