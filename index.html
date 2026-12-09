@@ -41,6 +41,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;backgr
 .pin.on{width:42px;height:42px;background:var(--ink);color:var(--bg);box-shadow:0 0 0 3px var(--accent),0 3px 10px rgba(0,0,0,.35);z-index:2}
 .ctrls{position:absolute;z-index:4;right:12px;display:flex;flex-direction:column;gap:8px;bottom:20px}
 .ctrls button{width:44px;height:44px;border-radius:22px;border:0;background:var(--bg);box-shadow:0 1px 6px rgba(0,0,0,.2);font-size:20px;font-weight:600}
+.toast{position:absolute;z-index:7;left:50%;transform:translateX(-50%);top:120px;max-width:min(92%,420px);background:var(--ink);color:var(--bg);font-size:14px;padding:10px 14px;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.toast[hidden]{display:none}
+#loc[aria-pressed=true]{background:var(--accent);color:var(--onaccent)}
+.dist{font-weight:600;color:var(--accent)}
 .osm{position:absolute;left:8px;bottom:4px;font-size:11px;color:var(--mute);z-index:3;background:color-mix(in srgb,var(--bg) 70%,transparent);padding:0 6px;border-radius:4px}
 .sheet{position:absolute;z-index:6;left:0;right:0;bottom:0;max-height:62%;overflow:auto;background:var(--bg);border-radius:20px 20px 0 0;box-shadow:0 -4px 22px rgba(0,0,0,.18);padding:10px 16px 18px;max-width:560px;margin:0 auto}
 .sheet[hidden]{display:none}
@@ -103,9 +107,11 @@ tr.more td{background:var(--soft);font-size:13px}
     </div>
     <div class="ctrls" id="ctrls">
       <button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button>
+      <button id="loc" aria-label="Show my location" aria-pressed="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
       <button id="fit" aria-label="Show all spaces"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </div>
     <div class="osm">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</div>
+    <div class="toast" id="toast" role="status" hidden></div>
     <article class="sheet" id="sheet" hidden aria-live="polite"></article>
   </section>
   <section class="view" id="v-list" hidden aria-label="List"><div class="page list"><div class="wrap">
@@ -136,7 +142,10 @@ const safeUrl=u=>/^(https?:|mailto:)/.test(u||'')?u:'#';
 const ARTS=['All','Music','Dance','Theatre','Visual art','Film','Workshops','Pottery','Literary','Step-free'];
 let M=null,D=null,sel=null,mode='simple',art='All',q='',btab='All',openRow=null;
 const cv=$('#cv'),ctx=cv.getContext('2d');
-let cx=0,cy=0,sc=0.05,W=0,H=0;
+let cx=0,cy=0,sc=0.05,W=0,H=0,me=null;
+const km=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 12742*Math.asin(Math.sqrt(x))};
+const away=v=>me?km(me.lat,me.lon,v.lat,v.lon):null;
+const fmtKm=d=>d<1?Math.round(d*1000/50)*50+' m away':d.toFixed(1)+' km away';
 const isFree=s=>/accessible|step-free/i.test(s.accessibility||'')&&!/^not |stairs only/i.test(s.accessibility||'');
 const vArts=v=>[...new Set(v.spaces.flatMap(s=>s.art_forms||[]))];
 const match=v=>{
@@ -163,6 +172,7 @@ function paint(){raf=0;if(!M||!W)return;
   if(sc>0.11){ctx.font='600 11px Inter,sans-serif';ctx.fillStyle=css('--label');ctx.textAlign='center';const seen=[];
     for(const[l,x,y,a]of M.labels){const[sx,sy]=toS(x,y);if(sx<-50||sy<-20||sx>W+50||sy>H+20)continue;if(seen.some(p=>Math.hypot(p[0]-sx,p[1]-sy)<120))continue;seen.push([sx,sy]);
       ctx.save();ctx.translate(sx,sy);ctx.rotate(a*Math.PI/180);ctx.fillText(l,0,-6);ctx.restore()}}
+  if(me){const[x,y]=toS(...proj(me.lat,me.lon));if(me.acc){ctx.fillStyle='rgba(37,99,235,.15)';ctx.beginPath();ctx.arc(x,y,Math.max(8,me.acc*sc),0,7);ctx.fill()}ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,10,0,7);ctx.fill();ctx.fillStyle='#2563EB';ctx.beginPath();ctx.arc(x,y,7,0,7);ctx.fill()}
   placePins()}
 function placePins(){for(const b of document.querySelectorAll('.pin')){const v=D.venues.find(x=>x.id===b.dataset.id);const[x,y]=toS(...proj(v.lat,v.lon));b.style.left=x+'px';b.style.top=y+'px'}}
 function pins(){$('#pins').innerHTML=D.venues.map(v=>{const on=sel===v.id,m=match(v);return `<button class="pin ${on?'on':m?'':'off'}" data-id="${esc(v.id)}" aria-label="${esc(v.name)}${m?'':' (filtered out)'}" ${m||on?'':'tabindex="-1"'}>${v.spaces.length>1?v.spaces.length:''}</button>`}).join('');placePins()}
@@ -178,11 +188,17 @@ cv.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const p=pt
   else{ptr.set(e.pointerId,[e.clientX,e.clientY]);const[a,b]=[...ptr.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);const r=cv.getBoundingClientRect();if(pinch)zoom(d/pinch,(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top);pinch=d}});
 const up=e=>{ptr.delete(e.pointerId);pinch=0};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect();zoom(Math.exp(-e.deltaY*0.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+let tt=0;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,5000)}
+$('#loc').onclick=()=>{if(!navigator.geolocation){toast('This browser can\'t share your location.');return}
+  toast('Finding you…');navigator.geolocation.getCurrentPosition(p=>{me={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};$('#loc').setAttribute('aria-pressed','true');$('#toast').hidden=true;
+    const[x,y]=proj(me.lat,me.lon);cx=x;cy=y;sc=Math.max(sc,0.12);draw();refresh();if(sel)open(sel,false);
+    const n=D.venues.filter(match).map(v=>[away(v),v]).sort((a,b)=>a[0]-b[0])[0];if(n&&n[0]>25)toast('You look to be outside Edmonton. Distances are shown, but the map only covers the city centre.');else if(n)toast('Nearest: '+n[1].name+', '+fmtKm(n[0]))},
+   e=>toast(e.code===1?'Location is blocked. Allow it for this site in your browser settings, then try again.':'Couldn\'t find your location. Try again outside or with Wi-Fi on.'),{enableHighAccuracy:true,timeout:12000,maximumAge:60000})};
 $('#zin').onclick=()=>zoom(1.6);$('#zout').onclick=()=>zoom(1/1.6);$('#fit').onclick=fitAll;
 $('#pins').addEventListener('click',e=>{const b=e.target.closest('.pin');if(b)open(b.dataset.id,true)});
 function acc(s){if(!s.accessibility)return '<span class="miss">Access not listed</span>';return `<span class="${isFree(s)?'acc-ok':'acc-no'}">${esc(isFree(s)?'Step-free':/stairs|not wheel/i.test(s.accessibility)?'Stairs':'See access notes')}</span>`}
 function card(v){const arts=vArts(v);const S=v.spaces;
-  return `<div class="grab"></div><div class="head"><div><h1>${esc(v.name)}</h1><div class="sub">${esc(v.address||'Address not listed')}${v.neighbourhood?' · '+esc(v.neighbourhood):''}</div>
+  return `<div class="grab"></div><div class="head"><div><h1>${esc(v.name)}</h1><div class="sub">${esc(v.address||'Address not listed')}${v.neighbourhood?' · '+esc(v.neighbourhood):''}${me?' · <span class="dist">'+fmtKm(away(v))+'</span>':''}</div>
   <div class="prov"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>From the venue's public website · checked Dec 9 · not yet venue-verified${v.approx?' · pin approximate':''}</div></div>
   <button class="x" id="close" aria-label="Close">×</button></div>
   <div class="tags">${(arts.length?arts:['Arts use not listed']).map(a=>`<span class="tag">${esc(a)}</span>`).join('')}</div>
@@ -199,7 +215,7 @@ function chips(el){el.innerHTML=ARTS.map(a=>`<button class="chip" data-a="${esc(
 function refresh(){chips($('#chips'));pins();list();const lt=$('#ltop .chips');if(lt)chips(lt)}
 document.addEventListener('click',e=>{const c=e.target.closest('[data-a]');if(c){art=c.dataset.a;refresh()}});
 $('#q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();const lq=$('#lq');if(lq&&lq.value!==e.target.value)lq.value=e.target.value;refresh()});
-function list(){const vs=D.venues.filter(match);$('#cards').innerHTML=vs.length?vs.map(v=>`<button class="card" data-go="${esc(v.id)}"><h2>${esc(v.name)}</h2><div class="sub">${esc(v.neighbourhood||v.address||'')}</div>
+function list(){const vs=D.venues.filter(match);if(me)vs.sort((a,b)=>away(a)-away(b));$('#cards').innerHTML=vs.length?vs.map(v=>`<button class="card" data-go="${esc(v.id)}"><h2>${esc(v.name)}</h2><div class="sub">${esc(v.neighbourhood||v.address||'')}${me?' · <span class="dist">'+fmtKm(away(v))+'</span>':''}</div>
   <div class="tags">${vArts(v).map(a=>`<span class="tag">${esc(a)}</span>`).join('')}</div><div class="sub">${v.spaces.length} space${v.spaces.length>1?'s':''} · ${v.spaces.some(isFree)?'<span class="acc-ok">Step-free option</span>':'Access: check details'} · ${esc(v.spaces.find(s=>s.rate)?.rate||'Rate not listed')}</div></button>`).join(''):'<p class="empty">No spaces match. Try another filter.</p>'}
 $('#ltop').innerHTML='<label class="search"><input id="lq" type="search" placeholder="Search spaces, neighbourhoods…" aria-label="Search list" autocomplete="off"></label><div class="chips" role="group" aria-label="Filter list"></div>';
 $('#lq').addEventListener('input',e=>{$('#q').value=e.target.value;$('#q').dispatchEvent(new Event('input'))});
@@ -224,7 +240,7 @@ addEventListener('hashchange',route);
 new ResizeObserver(()=>{if(!$('#v-map').hidden)size()}).observe(cv);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
 new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-Promise.all([fetch('data/map.json').then(r=>r.json()),fetch('data/venues.json').then(r=>r.json())]).then(([m,d])=>{M=m;D=d;refresh();backend();route();requestAnimationFrame(()=>{size();fitAll()})})
+Promise.all([fetch('data/map.json').then(r=>r.json()),fetch('data/venues.json').then(r=>r.json())]).then(([m,d])=>{M=m;D=d;refresh();backend();route();requestAnimationFrame(()=>{size();if(!me)fitAll()})})
  .catch(()=>{$('#v-map').insertAdjacentHTML('beforeend','<p class="empty" style="position:absolute;inset:40% 0 auto">Could not load the map data. Reload to try again.</p>')});
 }
 </script>
