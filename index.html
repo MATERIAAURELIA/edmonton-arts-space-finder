@@ -37,9 +37,9 @@ button{cursor:pointer}
 .chip[data-a]::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--c)}
 .chip[data-a=All]::before{display:none}
 .chip[data-a]:not([data-a=All]){background:color-mix(in srgb,var(--c) 22%,var(--bg));border-color:color-mix(in srgb,var(--c) 70%,var(--bg))}
-.chip[aria-pressed=true]{background:var(--c)!important;border-color:var(--c)!important;color:#111;box-shadow:0 2px 8px color-mix(in srgb,var(--c) 60%,transparent)}
+.chip[aria-pressed=true]{background:var(--c)!important;border-color:var(--c)!important;color:var(--t,#111);box-shadow:0 2px 8px color-mix(in srgb,var(--c) 60%,transparent)}
 .chip[data-a=All][aria-pressed=true]{color:var(--onaccent)}
-.chip[aria-pressed=true]::before{background:#111}
+.chip[aria-pressed=true]::before{background:var(--t,#111)}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;background:var(--land)}
 .pins{position:absolute;inset:0;pointer-events:none}
 .pin{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;border:3px solid #fff;background:var(--accent);box-shadow:0 2px 6px rgba(0,0,0,.3);padding:0;color:var(--onaccent);font-size:11px;font-weight:700}
@@ -78,6 +78,7 @@ h1{font-size:20px}h2{font-size:16px}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .btn{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--line);font-size:14px;font-weight:600;text-decoration:none;color:var(--ink);background:var(--bg)}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+nav[hidden]{display:none}
 nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
 nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:58px;font-size:12px;font-weight:600;color:var(--mute);text-decoration:none}
 nav a[aria-current=page]{color:var(--accent)}
@@ -100,6 +101,21 @@ tr.more td{background:var(--soft);font-size:13px}
 .rowbtn{border:1px solid var(--line);background:var(--bg);border-radius:8px;height:34px;padding:0 10px;font-size:13px;font-weight:600}
 .empty{padding:24px;text-align:center;color:var(--mute)}
 @media(max-width:700px){.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;display:flow-root}.stack td::before{content:attr(data-l);float:left;width:7em;color:var(--mute);font-size:12px}tr.more{display:block}}
+
+.vbadge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:#065F46;background:#D1FAE5;border-radius:999px;padding:3px 9px;margin-top:6px}
+.vform{display:grid;gap:14px;padding-bottom:30px}.vform fieldset{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:10px;margin:0}
+.vform legend{font-weight:700;padding:0 6px}.vform label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mute)}
+.vform input[type=text],.vform input[type=email],.vform input[type=tel],.vform input[type=url],.vform select,.vform textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-weight:400}
+.vform textarea{min-height:70px}.vform .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vform .checks{display:flex;flex-wrap:wrap;gap:6px 12px}.vform .checks label,.vform .one{display:flex;gap:6px;align-items:center;font-weight:500;color:var(--ink)}
+.vform .cur{font-size:12px;color:var(--mute);font-weight:400}
+.vform button[type=submit]{height:48px;border-radius:12px;border:0;background:var(--accent);color:var(--onaccent);font-size:16px;font-weight:700}
+.vdone{padding:24px;border-radius:14px;background:#D1FAE5;color:#065F46}
+.cedit{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0 6px}
+.cedit label{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-size:13px;font-weight:600}
+.cedit input{width:34px;height:28px;border:0;padding:0;background:none}
+.panel{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:14px 0}
+.panel h2{font-size:16px;margin:0 0 2px}
 @media(prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}}}
 </style>
 </head>
@@ -124,7 +140,7 @@ tr.more td{background:var(--soft);font-size:13px}
   </section>
   <section class="view" id="v-list" hidden aria-label="List"><div class="page list"><div class="wrap">
     <h1>Spaces for artists in Edmonton</h1>
-    <p class="lede">Gathered from venue websites and the EFCL community hall map. Nothing is venue-verified yet.</p>
+    <p class="lede" id="llede">Gathered from venue websites and the EFCL community hall map.</p>
     <div class="top" id="ltop"></div>
     <div id="cards"></div>
   </div></div></section>
@@ -132,9 +148,14 @@ tr.more td{background:var(--soft);font-size:13px}
     <h1>Back end: venue leads</h1>
     <p class="lede">What the map is built from. Every fact links to its source page so a person can check it. Not public in a real launch.</p>
     <div class="stats" id="stats"></div>
+    <div class="panel"><h2>Keyword colours</h2><p class="lede" style="margin:0">Pick a colour for each filter bubble. It changes right away on this device. "Save for everyone" publishes it to the live site.</p>
+      <div class="cedit" id="cedit"></div>
+      <div class="btns"><button class="btn pri" type="button" id="csave">Save for everyone</button><button class="btn" type="button" id="creset">Reset to defaults</button></div>
+      <p class="sub" id="cmsg" role="status"></p></div>
     <div class="chips" id="btabs" role="group" aria-label="Lead status"></div>
     <table class="stack" style="margin-top:10px"><thead><tr><th>Status</th><th>Space</th><th>Rate</th><th>Fits</th><th>Confidence</th><th>Source</th><th></th></tr></thead><tbody id="rows"></tbody></table>
   </div></div></section>
+  <section class="view" id="v-verify" hidden aria-label="Verify your listing"><div class="page"><div class="wrap" id="vwrap"></div></div></section>
   <nav aria-label="Views">
     <a href="#map" data-v="map"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>Map</a>
     <a href="#list" data-v="list"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>List</a>
@@ -147,7 +168,13 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return ''}};
 const safeUrl=u=>/^(https?:|mailto:)/.test(u||'')?u:'#';
-const CC={'Art studios':'#C084FC','Drop-in':'#22D3EE','Community halls':'#FB923C','Music':'#60A5FA','Dance':'#F472B6','Theatre':'#F87171','Visual art':'#FACC15','Film':'#A3E635','Workshops':'#34D399','Pottery':'#F59E8B','Literary':'#A5B4FC','Step-free':'#2DD4BF'};
+// Google Apps Script web app URL (set after deploying apps-script/Code.gs). Empty = demo mode.
+const VERIFY_URL='';
+const CC0={'Art studios':'#C084FC','Drop-in':'#22D3EE','Community halls':'#FB923C','Music':'#60A5FA','Dance':'#F472B6','Theatre':'#F87171','Visual art':'#FACC15','Film':'#A3E635','Workshops':'#34D399','Pottery':'#F59E8B','Literary':'#A5B4FC','Step-free':'#2DD4BF'};
+const CC={...CC0};
+const lum=h=>{const n=parseInt(h.slice(1),16),f=c=>{c/=255;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4};return .2126*f(n>>16)+.7152*f(n>>8&255)+.0722*f(n&255)};
+const onC=h=>lum(h)>.18?'#111':'#fff';
+function loadLocalColours(){try{Object.assign(CC,JSON.parse(localStorage.getItem('chipColours')||'{}'))}catch(e){}}
 const ARTS=['All','Art studios','Drop-in','Community halls','Music','Dance','Theatre','Visual art','Film','Workshops','Pottery','Literary','Step-free'];
 let M=null,D=null,sel=null,mode='simple',art='All',q='',btab='All',openRow=null;
 const cv=$('#cv'),ctx=cv.getContext('2d');
@@ -155,7 +182,7 @@ let cx=0,cy=0,sc=0.05,W=0,H=0,me=null;
 const km=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 12742*Math.asin(Math.sqrt(x))};
 const away=v=>me?km(me.lat,me.lon,v.lat,v.lon):null;
 const fmtKm=d=>d<1?Math.round(d*1000/50)*50+' m away':d.toFixed(1)+' km away';
-const isFree=s=>/accessible|step-free/i.test(s.accessibility||'')&&!/^not |stairs only/i.test(s.accessibility||'');
+const isFree=s=>/accessible|step-free/i.test(s.accessibility||'')&&!/^not |stairs only|^partly/i.test(s.accessibility||'');
 const vArts=v=>[...new Set(v.spaces.flatMap(s=>s.art_forms||[]))];
 const match=v=>{
   if(art==='Step-free'&&!v.spaces.some(isFree))return false;
@@ -187,7 +214,7 @@ function paint(){raf=0;if(!M||!W)return;
   if(me){const[x,y]=toS(...proj(me.lat,me.lon));if(me.acc){ctx.fillStyle='rgba(37,99,235,.15)';ctx.beginPath();ctx.arc(x,y,Math.max(8,me.acc*sc),0,7);ctx.fill()}ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,10,0,7);ctx.fill();ctx.fillStyle='#2563EB';ctx.beginPath();ctx.arc(x,y,7,0,7);ctx.fill()}
   placePins()}
 let VI=null;function placePins(){VI=VI||Object.fromEntries(D.venues.map(v=>[v.id,v]));for(const b of document.querySelectorAll('.pin')){const v=VI[b.dataset.id];const[x,y]=toS(...proj(v.lat,v.lon));b.style.left=x+'px';b.style.top=y+'px'}}
-function pins(){$('#pins').innerHTML=[...D.venues].sort((a,b)=>(b.efcl?1:0)-(a.efcl?1:0)).map(v=>{const on=sel===v.id,m=match(v);return `<button class="pin ${v.efcl?'hall ':''}${on?'on':m?'':'off'}"${m&&!on&&CC[art]?` style="background:${CC[art]};color:#111"`:''} data-id="${esc(v.id)}" aria-label="${esc(v.name)}${m?'':' (filtered out)'}" ${m||on?'':'tabindex="-1"'}>${!v.efcl&&v.spaces.length>1?v.spaces.length:''}</button>`}).join('');placePins()}
+function pins(){$('#pins').innerHTML=[...D.venues].sort((a,b)=>(b.efcl?1:0)-(a.efcl?1:0)).map(v=>{const on=sel===v.id,m=match(v);return `<button class="pin ${v.efcl?'hall ':''}${on?'on':m?'':'off'}"${m&&!on&&CC[art]?` style="background:${CC[art]};color:${onC(CC[art])}"`:''} data-id="${esc(v.id)}" aria-label="${esc(v.name)}${m?'':' (filtered out)'}" ${m||on?'':'tabindex="-1"'}>${!v.efcl&&v.spaces.length>1?v.spaces.length:''}</button>`}).join('');placePins()}
 function fitAll(){const ps=D.venues.filter(match).map(v=>proj(v.lat,v.lon));if(!ps.length)return;const xs=ps.map(p=>p[0]),ys=ps.map(p=>p[1]);
   const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);const top=130,bot=40;
   sc=Math.max(0.02,Math.min((W-70)/Math.max(1,x1-x0),(H-top-bot-40)/Math.max(1,y1-y0),0.4));
@@ -208,10 +235,10 @@ $('#loc').onclick=()=>{if(!navigator.geolocation){toast('This browser can\'t sha
    e=>toast(e.code===1?'Location is blocked. Allow it for this site in your browser settings, then try again.':'Couldn\'t find your location. Try again outside or with Wi-Fi on.'),{enableHighAccuracy:true,timeout:12000,maximumAge:60000})};
 $('#zin').onclick=()=>zoom(1.6);$('#zout').onclick=()=>zoom(1/1.6);$('#fit').onclick=fitAll;
 $('#pins').addEventListener('click',e=>{const b=e.target.closest('.pin');if(b)open(b.dataset.id,true)});
-function acc(s){if(!s.accessibility)return '<span class="miss">Access not listed</span>';return `<span class="${isFree(s)?'acc-ok':'acc-no'}">${esc(isFree(s)?'Step-free':/stairs|not wheel/i.test(s.accessibility)?'Stairs':'See access notes')}</span>`}
+function acc(s){if(!s.accessibility)return '<span class="miss">Access not listed</span>';return `<span class="${isFree(s)?'acc-ok':'acc-no'}">${esc(isFree(s)?'Step-free':/^partly/i.test(s.accessibility)?'Partly step-free':/stairs|not wheel/i.test(s.accessibility)?'Stairs':'See access notes')}</span>`}
 function card(v){const arts=vArts(v);const S=v.spaces;
   return `<div class="grab"></div><div class="head"><div><h1>${esc(v.name)}</h1><div class="sub">${esc(v.address||'Address not listed')}${v.neighbourhood?' · '+esc(v.neighbourhood):''}${me?' · <span class="dist">'+fmtKm(away(v))+'</span>':''}</div>
-  <div class="prov"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>${v.efcl?'From the EFCL community hall map':'From the venue\'s public website'} · checked Dec 9 · not yet venue-verified${v.approx?' · pin approximate':''}</div></div>
+  ${v.verified_on?`<div class="vbadge">✓ Verified by the venue · ${esc(fmtDate(v.verified_on))}</div>`:''}<div class="prov"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>${v.efcl?'From the EFCL community hall map':'From the venue\'s public website'} ${v.verified_on?' · details confirmed by venue':' · checked Dec 9 · not yet venue-verified'}${v.approx?' · pin approximate':''}</div></div>
   <button class="x" id="close" aria-label="Close">×</button></div>
   <div class="tags">${(arts.length?arts:['Arts use not listed']).map(a=>`<span class="tag">${esc(a)}</span>`).join('')}</div>
   <div class="seg" role="group" aria-label="Card detail"><button data-m="simple" aria-pressed="${mode==='simple'}">Simple</button><button data-m="detailed" aria-pressed="${mode==='detailed'}">Detailed</button></div>
@@ -223,11 +250,11 @@ function card(v){const arts=vArts(v);const S=v.spaces;
 function open(id,pan){sel=id;const v=D.venues.find(x=>x.id===id);const sh=$('#sheet');sh.hidden=false;sh.innerHTML=card(v);sh.scrollTop=0;
   if(pan){const[x,y]=proj(v.lat,v.lon);if(sc<0.12)sc=0.12;cx=x;cy=y+H*0.22/sc;draw()}pins()}
 $('#sheet').addEventListener('click',e=>{if(e.target.closest('#close')){sel=null;$('#sheet').hidden=true;pins();return}const m=e.target.closest('[data-m]');if(m){mode=m.dataset.m;open(sel,false)}});
-function chips(el){el.innerHTML=ARTS.map(a=>`<button class="chip" data-a="${esc(a)}" aria-pressed="${art===a}"${CC[a]?` style="--c:${CC[a]}"`:''}>${esc(a)}</button>`).join('')}
+function chips(el){el.innerHTML=ARTS.map(a=>`<button class="chip" data-a="${esc(a)}" aria-pressed="${art===a}"${CC[a]?` style="--c:${CC[a]};--t:${onC(CC[a])}"`:''}>${esc(a)}</button>`).join('')}
 function refresh(){chips($('#chips'));pins();list();const lt=$('#ltop .chips');if(lt)chips(lt)}
 document.addEventListener('click',e=>{const c=e.target.closest('[data-a]');if(c){art=c.dataset.a;refresh()}});
 $('#q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();const lq=$('#lq');if(lq&&lq.value!==e.target.value)lq.value=e.target.value;refresh()});
-function list(){const vs=D.venues.filter(match);if(me)vs.sort((a,b)=>away(a)-away(b));$('#cards').innerHTML=vs.length?vs.map(v=>`<button class="card" data-go="${esc(v.id)}"><h2>${esc(v.name)}</h2><div class="sub">${esc(v.neighbourhood||v.address||'')}${me?' · <span class="dist">'+fmtKm(away(v))+'</span>':''}</div>
+function list(){const vs=D.venues.filter(match);if(me)vs.sort((a,b)=>away(a)-away(b));$('#cards').innerHTML=vs.length?vs.map(v=>`<button class="card" data-go="${esc(v.id)}"><h2>${esc(v.name)}</h2>${v.verified_on?`<div class="vbadge">✓ Venue-verified · ${esc(fmtDate(v.verified_on))}</div>`:''}<div class="sub">${esc(v.neighbourhood||v.address||'')}${me?' · <span class="dist">'+fmtKm(away(v))+'</span>':''}</div>
   <div class="tags">${vArts(v).map(a=>`<span class="tag">${esc(a)}</span>`).join('')}</div><div class="sub">${v.spaces.length} space${v.spaces.length>1?'s':''} · ${v.spaces.some(isFree)?'<span class="acc-ok">Step-free option</span>':'Access: check details'} · ${esc(v.spaces.find(s=>s.rate)?.rate||'Rate not listed')}</div></button>`).join(''):'<p class="empty">No spaces match. Try another filter.</p>'}
 $('#ltop').innerHTML='<label class="search"><input id="lq" type="search" placeholder="Search spaces, neighbourhoods…" aria-label="Search list" autocomplete="off"></label><div class="chips" role="group" aria-label="Filter list"></div>';
 $('#lq').addEventListener('input',e=>{$('#q').value=e.target.value;$('#q').dispatchEvent(new Event('input'))});
@@ -238,21 +265,62 @@ function backend(){const L=leads();const ver=L.filter(l=>l.status==='verified');
   $('#stats').innerHTML=[[L.length,'Spaces tracked'],[D.venues.length,'Venues on map'],[ver.length,'Venue-verified'],[L.length-ver.length,'AI-gathered'],[L.filter(review).length,'Needs a person to check']].map(([n,t])=>`<div class="stat"><b>${n}</b><span>${t}</span></div>`).join('');
   $('#btabs').innerHTML=['All','Needs review','AI-gathered','Venue-verified'].map(t=>`<button class="chip" data-b="${t}" aria-pressed="${btab===t}">${t}</button>`).join('');
   const R=L.filter(l=>btab==='All'||(btab==='Needs review'&&review(l))||(btab==='AI-gathered'&&l.status!=='verified')||(btab==='Venue-verified'&&l.status==='verified'));
-  $('#rows').innerHTML=R.length?R.map((l,i)=>`<tr><td data-l="Status"><span class="badge ${l.status==='verified'?'v':''}">${l.status==='verified'?'Venue-verified':'AI-gathered'}</span></td>
+  $('#rows').innerHTML=R.length?R.map((l,i)=>`<tr><td data-l="Status"><span class="badge ${l.status==='verified'?'v':''}">${l.status==='verified'?'Venue-verified'+(l.verified_on?' '+esc(fmtDate(l.verified_on)):''):'AI-gathered'}</span></td>
    <td data-l="Space"><b>${esc(l.space)}</b><div class="sub">${esc(l.venue)}</div></td><td data-l="Rate">${l.rate?esc(l.rate):'<span class="miss">Not found</span>'}</td>
    <td data-l="Fits">${l.capacity?esc(l.capacity):'<span class="miss">Not found</span>'}</td><td data-l="Confidence"><span class="conf-${esc(l.confidence)}">${esc(l.confidence)}</span></td>
    <td data-l="Source"><a href="${esc(safeUrl(l.primary_source))}" target="_blank" rel="noopener">${esc(host(l.primary_source))}</a></td><td><button class="rowbtn" data-r="${i}">${openRow===i?'Hide':'Review'}</button></td></tr>
-   ${openRow===i?`<tr class="more"><td colspan="7"><div><b>Missing:</b> ${esc((l.missing||[]).join(', ')||'nothing')}</div>${(l.sources||[]).map(s=>`<div>${esc(s.field)}: <a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">${esc(s.url)}</a></div>`).join('')}${l.notes?`<div style="margin-top:4px">${esc(l.notes)}</div>`:''}<div class="btns"><button class="btn pri" type="button" disabled title="Phase 2">Invite venue to verify</button><button class="btn" type="button" disabled title="Phase 2">Edit by hand</button></div></td></tr>`:''}`).join(''):'<tr><td colspan="7" class="empty">No venue has verified its listing yet. This tab fills as venues claim their pages.</td></tr>'}
+   ${openRow===i?`<tr class="more"><td colspan="7"><div><b>Missing:</b> ${esc((l.missing||[]).join(', ')||'nothing')}</div>${(l.sources||[]).map(s=>`<div>${esc(s.field)}: <a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">${esc(s.url)}</a></div>`).join('')}${l.notes?`<div style="margin-top:4px">${esc(l.notes)}</div>`:''}<div class="btns"><span class="sub">Invite links are made in the Google Sheet (Venue verify menu › Make invite links).</span></div></td></tr>`:''}`).join(''):'<tr><td colspan="7" class="empty">No venue has verified its listing yet. This tab fills as venues claim their pages.</td></tr>'}
 $('#btabs').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(b){btab=b.dataset.b;openRow=null;backend()}});
 $('#rows').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b){const i=+b.dataset.r;openRow=openRow===i?null:i;backend()}});
-function route(){const v=['map','list','backend'].includes(location.hash.slice(1))?location.hash.slice(1):'map';
-  for(const s of['map','list','backend'])$('#v-'+s).hidden=s!==v;for(const a of document.querySelectorAll('nav a'))a.toggleAttribute('aria-current',a.dataset.v===v),a.dataset.v===v&&a.setAttribute('aria-current','page');
+function fmtDate(d){const x=new Date(d+'T12:00:00');return isNaN(x)?d:x.toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric'})}
+const FORMS=['Music','Dance','Theatre','Visual art','Film','Workshops','Pottery','Literary','Art studio','Community hall'];
+const ACC=['Step-free','Partly step-free','Stairs only','Not sure'];
+function accPick(a){a=a||'';return /^partly/i.test(a)?'Partly step-free':/stairs only|^not wheel|^stairs/i.test(a)?'Stairs only':isFree({accessibility:a})?'Step-free':'Not sure'}
+function verifyPage(id,tok){const v=D.venues.find(x=>x.id===id);const w=$('#vwrap');
+  if(!v||!tok){w.innerHTML='<h1>Link not recognised</h1><p class="lede">This verification link is incomplete. Please use the full link from your email, or reply to that email and we\'ll send a new one.</p>';return}
+  const f=(n,l,val,t='text',extra='')=>`<label>${l}<input type="${t}" name="${n}" value="${esc(val||'')}" ${extra}></label>`;
+  w.innerHTML=`<h1>Check your listing</h1><p class="lede"><b>${esc(v.name)}</b> is listed on Edmonton Arts Space Finder, a free map that helps local artists find space to rent. Please correct anything that's wrong and submit. It takes about 2 minutes. Once we've reviewed it, your listing shows a <span class="vbadge" style="margin:0">✓ Verified by the venue</span> badge with today's date.</p>
+  <form class="vform" id="vf" novalidate>
+   <fieldset><legend>Venue</legend>${f('v_name','Venue name',v.name,'text','required')}${f('v_address','Street address',v.address)}${f('v_booking','Booking page or email for rentals',v.spaces.find(s=>s.booking_url)?.booking_url,'text','placeholder="https://… or bookings@…"')}</fieldset>
+   ${v.spaces.map((s,i)=>`<fieldset data-i="${i}"><legend>Space ${i+1}: ${esc(s.space)}</legend>
+     ${f('s_name','Space name',s.space)}
+     <div class="row2">${f('s_rate','Rate',s.rate,'text','placeholder="e.g. $40/hr, $300/day"')}${f('s_cap','How many people it fits',s.capacity,'text','placeholder="e.g. 120 seated"')}</div>
+     <div class="row2"><label>Accessibility<select name="s_acc">${ACC.map(a=>`<option${accPick(s.accessibility)===a?' selected':''}>${a}</option>`).join('')}</select></label>${f('s_accn','Access details (optional)','', 'text','placeholder="ramp at back door, elevator…"')}</div>
+     <div><div class="cur" style="margin-bottom:4px;font-weight:600">Good for</div><div class="checks">${FORMS.map(a=>`<label><input type="checkbox" name="s_art" value="${a}"${(s.art_forms||[]).includes(a)?' checked':''}>${a}</label>`).join('')}</div></div>
+     <label class="one"><input type="checkbox" name="s_drop"${s.drop_in?' checked':''}> Drop-in available (no booking needed)</label>
+     <label>Anything artists should know (optional)<textarea name="s_notes">${esc(s.notes||'')}</textarea></label>
+     <label class="one"><input type="checkbox" name="s_gone"> This space is no longer available to rent</label></fieldset>`).join('')}
+   <fieldset><legend>Anything else?</legend><label>Spaces we missed, or other corrections<textarea name="extra" placeholder="e.g. We also rent our basement studio, fits 20, $25/hr"></textarea></label></fieldset>
+   <fieldset><legend>About you (not shown publicly)</legend>${f('c_name','Your name','','text','required autocomplete="name"')}${f('c_role','Your role at the venue','','text','required placeholder="e.g. Hall manager"')}<div class="row2">${f('c_email','Email','','email','required autocomplete="email"')}${f('c_phone','Phone (optional)','','tel','autocomplete="tel"')}</div>
+     <label class="one"><input type="checkbox" name="ok" required> I manage or represent this venue, and this information is correct.</label></fieldset>
+   <p class="sub" id="verr" role="alert"></p><button type="submit">Submit for review</button></form>`;
+  $('#vf').onsubmit=async e=>{e.preventDefault();const F=e.target;const err=$('#verr');
+    const bad=[...F.querySelectorAll('[required]')].find(x=>x.type==='checkbox'?!x.checked:!x.value.trim());
+    if(bad){err.textContent=bad.type==='checkbox'?'Please tick the box to confirm you represent this venue.':'Please fill in: '+bad.closest('label').firstChild.textContent.trim();bad.focus();return}
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(F.c_email.value.trim())){err.textContent='Please check your email address.';F.c_email.focus();return}
+    const g=(fs,n)=>fs.querySelector(`[name=${n}]`);
+    const P={type:'verify',id:v.id,token:tok,venue:{name:F.v_name.value.trim(),address:F.v_address.value.trim(),booking_url:F.v_booking.value.trim()},
+      spaces:[...F.querySelectorAll('fieldset[data-i]')].map(fs=>({i:+fs.dataset.i,space:g(fs,'s_name').value.trim(),rate:g(fs,'s_rate').value.trim(),capacity:g(fs,'s_cap').value.trim(),access:g(fs,'s_acc').value,access_notes:g(fs,'s_accn').value.trim(),art_forms:[...fs.querySelectorAll('[name=s_art]:checked')].map(x=>x.value),drop_in:g(fs,'s_drop').checked,notes:g(fs,'s_notes').value.trim(),removed:g(fs,'s_gone').checked})),
+      extra:F.extra.value.trim(),contact:{name:F.c_name.value.trim(),role:F.c_role.value.trim(),email:F.c_email.value.trim(),phone:F.c_phone.value.trim()},submitted_at:new Date().toISOString()};
+    const btn=F.querySelector('[type=submit]');btn.disabled=true;btn.textContent='Sending…';
+    try{if(VERIFY_URL)await fetch(VERIFY_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(P)});else console.info('Demo mode, not sent',P);
+      w.innerHTML=`<div class="vdone"><h1 style="margin-top:0">Thank you!</h1><p>We've received the details for <b>${esc(v.name)}</b>. Once a person has reviewed them, usually within a few days, your listing will show the verified badge.</p>${VERIFY_URL?'':'<p><b>Demo mode:</b> nothing was sent, because the review system isn\'t switched on yet.</p>'}</div><p><a class="btn" href="#map">See the map</a></p>`;window.scrollTo(0,0)}
+    catch(x){btn.disabled=false;btn.textContent='Submit for review';err.textContent='Couldn\'t send. Check your connection and try again.'}}}
+function colourEditor(){$('#cedit').innerHTML=Object.keys(CC0).map(k=>`<label><input type="color" data-k="${esc(k)}" value="${CC[k]}" aria-label="${esc(k)} colour">${esc(k)}</label>`).join('')}
+$('#cedit').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;CC[k]=e.target.value;localStorage.setItem('chipColours',JSON.stringify(CC));refresh();$('#cmsg').textContent='Saved on this device. Not yet published for everyone.'});
+$('#creset').onclick=()=>{Object.assign(CC,CC0,D.colours||{});localStorage.removeItem('chipColours');colourEditor();refresh();$('#cmsg').textContent='Reset to the published colours.'};
+$('#csave').onclick=async()=>{const m=$('#cmsg');if(!VERIFY_URL){m.textContent='Publishing needs the review system switched on (see setup). For now the colours are saved on this device.';return}
+  let k=localStorage.getItem('adminKey')||prompt('Admin key (from the Google Sheet\'s Venue verify › Show admin key):');if(!k)return;localStorage.setItem('adminKey',k);
+  const out={};for(const x of Object.keys(CC0))out[x]=CC[x];m.textContent='Publishing…';
+  try{await fetch(VERIFY_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({type:'colours',key:k,colours:out})});m.textContent='Sent. The live site updates in about a minute. If it doesn\'t, check the admin key.'}catch(e){m.textContent='Couldn\'t send. Try again.'}};
+function route(){const h=location.hash.slice(1);const vm=h.match(/^verify\/([^/]+)\/([^/?]+)/);const v=vm?'verify':['map','list','backend'].includes(h)?h:'map';
+  for(const s of['map','list','backend','verify'])$('#v-'+s).hidden=s!==v;$('nav').hidden=v==='verify';if(vm)verifyPage(decodeURIComponent(vm[1]),decodeURIComponent(vm[2]));for(const a of document.querySelectorAll('nav a'))a.toggleAttribute('aria-current',a.dataset.v===v),a.dataset.v===v&&a.setAttribute('aria-current','page');
   if(v==='map')requestAnimationFrame(size)}
 addEventListener('hashchange',route);
 new ResizeObserver(()=>{if(!$('#v-map').hidden)size()}).observe(cv);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
 new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-Promise.all([fetch('data/map.json').then(r=>r.json()),fetch('data/venues.json').then(r=>r.json())]).then(([m,d])=>{M=m;D=d;refresh();backend();route();requestAnimationFrame(()=>{size();if(!me)fitAll()})})
+Promise.all([fetch('data/map.json').then(r=>r.json()),fetch('data/venues.json',{cache:'no-cache'}).then(r=>r.json()),fetch('data/colours.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([m,d,c])=>{M=m;D=d;D.colours=c;Object.assign(CC,c);loadLocalColours();colourEditor();const nv=D.venues.filter(v=>v.verified_on).length;$('#llede').textContent='Gathered from venue websites and the EFCL community hall map. '+(nv?nv+' venue'+(nv>1?'s have':' has')+' verified their own listing.':'Nothing is venue-verified yet.');refresh();backend();route();requestAnimationFrame(()=>{size();if(!me)fitAll()})})
  .catch(()=>{$('#v-map').insertAdjacentHTML('beforeend','<p class="empty" style="position:absolute;inset:40% 0 auto">Could not load the map data. Reload to try again.</p>')});
 }
 </script>
