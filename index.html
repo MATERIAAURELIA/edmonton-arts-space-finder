@@ -172,7 +172,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return ''}};
 const safeUrl=u=>/^(https?:|mailto:)/.test(u||'')?u:'#';
 // Google Apps Script web app URL (set after deploying apps-script/Code.gs). Empty = demo mode.
-const VERIFY_URL='';
+const VERIFY_URL='https://script.google.com/macros/s/AKfycbx4LPn3s0gTjnmAvUn0-KUP4iPDmeyTml5C7u3FTl8amnMn0ivwXz6oRW9cLq3WDgV9zQ/exec';
 const CC0={'Saved':'#FB7185','Art studios':'#C084FC','Drop-in':'#22D3EE','Community halls':'#FB923C','Music':'#60A5FA','Dance':'#F472B6','Theatre':'#F87171','Visual art':'#FACC15','Film':'#A3E635','Workshops':'#34D399','Pottery':'#F59E8B','Literary':'#A5B4FC','Step-free':'#2DD4BF'};
 const CC={...CC0};
 const lum=h=>{const n=parseInt(h.slice(1),16),f=c=>{c/=255;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4};return .2126*f(n>>16)+.7152*f(n>>8&255)+.0722*f(n&255)};
